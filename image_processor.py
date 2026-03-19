@@ -1,28 +1,43 @@
-import streamlit as st
+import gradio as gr
 from PIL import Image
 import numpy as np
 
-st.title("Image Processing App")
-
-uploaded_file = st.file_uploader("Choose an image...", type=['jpg', 'jpeg', 'png'])
-if uploaded_file:
-    image = Image.open(uploaded_file)
+def process_image(img, brightness, contrast):
+    if img is None:
+        return None
     
-    # Show original image
-    st.image(image, caption="Original Image")
+    # Convert image to RGB
+    image = img.convert("RGB")
+    processed_image = np.array(image, dtype=np.float32)
     
-    # Image processing options
-    st.sidebar.subheader("Processing Options")
-    brightness = st.sidebar.slider("Brightness", -100, 100, 0)
-    contrast = st.sidebar.slider("Contrast", -100, 100, 0)
-    image = Image.open(uploaded_file).convert("RGB")
-    
-    # Apply processing
-    processed_image = np.array(image)
+    # Apply brightness
     if brightness != 0:
         processed_image = np.clip(processed_image + brightness, 0, 255)
+        
+    # Apply contrast
     if contrast != 0:
         factor = (259 * (contrast + 255)) / (255 * (259 - contrast))
         processed_image = np.clip(factor * (processed_image - 128) + 128, 0, 255)
+        
+    return Image.fromarray(processed_image.astype(np.uint8))
+
+with gr.Blocks(title="Image Processing App", theme=gr.themes.Soft()) as demo:
+    gr.Markdown("# 🖼️ Image Processing App")
     
-    st.image(processed_image.astype(np.uint8), caption="Processed Image")
+    with gr.Row():
+        with gr.Column():
+            input_img = gr.Image(type="pil", label="Original Image")
+            gr.Markdown("### Processing Options")
+            brightness = gr.Slider(minimum=-100, maximum=100, value=0, label="Brightness")
+            contrast = gr.Slider(minimum=-100, maximum=100, value=0, label="Contrast")
+            
+        with gr.Column():
+            output_img = gr.Image(type="pil", label="Processed Image")
+            
+    # When any input changes, update the output
+    input_img.change(fn=process_image, inputs=[input_img, brightness, contrast], outputs=output_img)
+    brightness.change(fn=process_image, inputs=[input_img, brightness, contrast], outputs=output_img)
+    contrast.change(fn=process_image, inputs=[input_img, brightness, contrast], outputs=output_img)
+
+if __name__ == "__main__":
+    demo.launch()
